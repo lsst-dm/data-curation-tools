@@ -22,7 +22,7 @@ from lsst.daf.butler import Butler, CollectionType, _exceptions
 repoName = '/sdf/data/rubin/u/yangw/repos/fdp2'
 rootChain = '*'   # leave it to '*' means processing all RUN collections
 UUIDDIR = "/sdf/data/rubin/u/yangw/uuids/fdp2"  # this is the output directory
-ver="01"  # edp2 uses 00, fdp2 uses 01
+ver = "01"  # edp2 uses 00, fdp2 uses 01
 
 rucioScope = "dp2"
 maxDIDperDataset = 50000
