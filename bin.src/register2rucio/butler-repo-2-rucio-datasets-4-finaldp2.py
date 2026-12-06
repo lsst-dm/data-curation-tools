@@ -15,7 +15,6 @@ It will create a number of refs_XXXXXXXX.txt files at
 
 import os
 import hashlib
-from datetime import date
 from lsst.daf.butler import Butler, CollectionType, _exceptions
 
 # Adjust the following
@@ -25,10 +24,8 @@ rootChain = '*'   # leave it to '*' means processing all RUN collections
 UUIDDIR = "/sdf/data/rubin/u/yangw/uuids/fdp2"  # this is the output directory
 ver="01"  # edp2 uses 00, fdp2 uses 01
 
-###########
 rucioScope = "dp2"
 maxDIDperDataset = 50000
-
 
 
 def remove_refs_in_rucio(refs: list, scope: str = rucioScope) -> list:
