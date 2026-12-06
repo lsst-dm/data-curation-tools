@@ -13,7 +13,7 @@ import time
 
 # Adjust the following for your need
 RSE = "SLAC_BUTLER_DISK"
-RSEurlPrefix = "davs://sdfdtn005.slac.stanford.edu"
+RSEurlPrefix = "davs://usdf-xrootd.slac.stanford.edu"
 kafkacfg = {"bootstrap.servers": "134.79.23.189:9094", "client.id": "angry_bird"}
 
 global transferProtocol, producer, replicaClient, DIDclient
