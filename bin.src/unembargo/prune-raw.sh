@@ -1,10 +1,33 @@
-#!/bin/sh
+#!/bin/bash
 
 # input: rucio Obs dataset name, one per line
 #   e.g. raw:Dataset/LSSTCam/raw/Obs/20251101/MC_O_20251101_000035
+# to test:
+#   echo raw:Dataset/LSSTCam/raw/Obs/20120101/MC_O_20120101_000001 | bash <this_script>
 
-source /cvmfs/sw.lsst.eu/almalinux-x86_64/lsst_distrib/w_2026_22/loadLSST.sh
+source /cvmfs/sw.lsst.eu/almalinux-x86_64/lsst_distrib/w_2026_41/loadLSST.sh
 setup obs_lsst
+
+export LOGFILE="/sdf/data/rubin/u/rubinmgr/transfer_embargo/logs-prune-raw/prune-raw-$(date +%Y%m%d-%H%M).log"
+mkdir -p $(dirname $LOGFILE)
+
+export LOCKFILE=/tmp/prune-raw.lockfile
+if [ -f $LOCKFILE ]; then
+  echo "LOCKFILE $LOCKFILE exist. Quit"
+  exit 1
+fi
+
+
+logger() {
+  while ! ln -s "$$" "$LOCKFILE" 2>/dev/null; do
+    sleep 1
+  done
+
+  /bin/echo $(date +%Y%m%d-%H%M%S) $@ >> $LOGFILE
+
+  /bin/rm "$LOCKFILE"
+}
+
 
 prune_n_delete () {
   exposure=$1
@@ -16,13 +39,28 @@ prune_n_delete () {
   fi
 
   echo "butler prune-datasets $exposure"
+  logger butler prune-datasets --where "instrument='LSSTCam' and exposure=$exposure" \
+                               --no-confirm --quiet \
+                               --datasets raw --unstore --purge \
+                               LSSTCam/raw/all embargo
   butler prune-datasets --where "instrument='LSSTCam' and exposure=$exposure" \
                         --no-confirm --quiet \
                         --datasets raw --unstore --purge \
                         LSSTCam/raw/all embargo 2> /dev/null
+  # if the exposure does not exist, we will get the following is STDERR 
+  # "lsst.daf.butler._exceptions.EmptyQueryResultError: Possible reasons for empty result:"
+  # ""
+  # not sure about the error message in other cases
+  if [ $? -ne 0 ]; then
+    echo butler prune-datasets $exposure failed. Skip the storage deletion
+    return 1
+  fi
+
   echo "  delete $dirs"
+  logger mc rm -r --force --quiet embargo_rw/rubin-summit/LSSTCam/$dirs
   mc rm -r --force --quiet embargo_rw/rubin-summit/LSSTCam/$dirs > /dev/null
 }
+
 
 n=0
 nMax=10
@@ -32,6 +70,15 @@ while read ds; do
     echo $ds: wrong dataset name
     exit
   else
+    # check if the dataset is in Rucio and has 3 safe copied, by checking the SafeCopies attribute
+    # Should be like:
+    #   SafeCopies:  USDF,TRSE,FrDF
+    rucio did metadata list --plugin json $ds | grep SafeCopies | grep -i USDF | grep -i FrdF | grep -q -i TRSE
+    if [ $? -ne 0 ]; then 
+      echo "Rucio SafeCopies requirement is not meet. Skip $ds"
+      continue
+    fi
+
     exposure=$(echo $ds | awk -F\/ '{print $NF}' | sed -e 's/MC_._//g; s/_0//g')
     dirs=$(echo $ds | sed -e 's+raw:Dataset/LSSTCam/raw/Obs/++g')
   fi
