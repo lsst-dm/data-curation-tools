@@ -8,8 +8,7 @@
 source /cvmfs/sw.lsst.eu/almalinux-x86_64/lsst_distrib/w_2026_41/loadLSST.sh
 setup obs_lsst
 
-#export LOGFILE="/sdf/data/rubin/u/rubinmgr/transfer_embargo/logs-prune-raw/prune-raw-$(date +%Y%m%d-%H%M).log"
-export LOGFILE="/tmp/logs-${myname}/${myname}-$(date +%Y%m%d-%H%M).log"
+export LOGFILE="/sdf/data/rubin/u/rubinmgr/transfer_embargo/logs-prune-raw/prune-raw-$(date +%Y%m%d-%H%M).log"
 
 export LOCKFILE=/tmp/prune-raw.lockfile
 if [ -f $LOCKFILE ]; then
