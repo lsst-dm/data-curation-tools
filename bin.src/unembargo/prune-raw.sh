@@ -52,13 +52,23 @@ prune_n_delete () {
   # ""
   # not sure about the error message in other cases
   if [ $? -ne 0 ]; then
-    echo butler prune-datasets $exposure failed. Skip the storage deletion
+    logger "FAIL: butler prune-datasets $exposure. Skip the storage deletion"
+    echo "FAIL: butler prune-datasets $exposure. Skip the storage deletion"
     return 1
+  else
+    logger "SUCC: butler prune-datasets $exposure"
   fi
 
-  echo "  delete $dirs"
+  echo "  delete $dirs, exposure $exposure"
   logger mc rm -r --force --quiet embargo_rw/rubin-summit/LSSTCam/$dirs
   mc rm -r --force --quiet embargo_rw/rubin-summit/LSSTCam/$dirs > /dev/null
+  if [ $? -ne 0 ]; then
+    logger "FAIL: delete $dirs, exposure $exposure"
+    echo "  FAIL: delete $dirs, exposure $exposure"
+    return 1
+  else
+    logger "SUCC: delete $dirs, exposure $exposure"
+  fi 
 }
 
 
