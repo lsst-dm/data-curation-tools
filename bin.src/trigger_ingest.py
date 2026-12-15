@@ -111,6 +111,14 @@ def object_keys(obs_id):
         if instrument == "LSSTCam":
             detectors += [f"R{r}_S{s}" for r in CORNER_LIST for s in CORNER_SENSORS]
     name = f"{instr_code}_{controller}_{obs_day}_{seq_num}"
+    if not any(not d.endswith("_guider") for d in ingested):
+        # Guider ingest needs the exposure record that raw ingest creates;
+        # sending guiders first fails and blocks retries for the dedupe TTL.
+        skipped = [d for d in detectors if d.endswith("_guider")]
+        if skipped:
+            print(f"{name}: exposure not ingested yet, skipping {len(skipped)} guider(s); "
+                  "re-run once science images are ingested")
+            detectors = [d for d in detectors if not d.endswith("_guider")]
     return [f"{instrument}/{obs_day}/{name}/{name}_{d}.fits" for d in detectors if d not in ingested]
 
 
@@ -157,11 +165,13 @@ def main():
             for k in keys
         ]
         producer.produce(KAFKA_TOPIC, json.dumps({"Records": records}).encode(), on_delivery=on_delivery)
-        print(f"{obs_id}: notified {len(keys)} objects")
+        print(f"{obs_id}: published {len(keys)} notifications")
 
     producer.flush(30)
     if failures:
         sys.exit(f"Kafka delivery failed: {failures}")
+    if not args.force:
+        print("Note: enqueue skips paths already enqueued in the last 24h; use --force to retry those.")
 
 
 if __name__ == "__main__":
