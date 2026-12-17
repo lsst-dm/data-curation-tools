@@ -12,7 +12,7 @@ export LOGFILE="/sdf/data/rubin/u/rubinmgr/transfer_embargo/logs-prune-raw/prune
 mkdir -p $(dirname $LOGFILE)
 
 export LOCKFILE=/tmp/prune-raw.lockfile
-if [ -f $LOCKFILE ]; then
+if [ -f $LOCKFILE -o -L $LOCKFILE ]; then
   echo "LOCKFILE $LOCKFILE exist. Quit"
   exit 1
 fi
@@ -35,8 +35,12 @@ prune_n_delete () {
 
   if [ -z "$exposure" -o -z "$dirs" ]; then
     echo \$exposure and/or \$dirs are empty. Dangerous! Quit !
-    exit
+    return 1
   fi
+
+  while [ -L "$LOCKFILE" ]; do
+    sleep 1
+  done
 
   echo "butler prune-datasets $exposure"
   logger butler prune-datasets --where "instrument='LSSTCam' and exposure=$exposure" \
@@ -78,6 +82,7 @@ while read ds; do
   echo $ds | awk -F\/ '{print $NF}' | grep -q ^MC
   if [ ! $? -eq 0 ]; then
     echo $ds: wrong dataset name
+    /bin/rm $LOCKFILE
     exit
   else
     # check if the dataset is in Rucio and has 3 safe copied, by checking the SafeCopies attribute
@@ -94,13 +99,20 @@ while read ds; do
   fi
   if [[ ! $exposure =~ ^[0-9]{13}$ ]]; then
     echo "$exposure: wrong exposure format"
+    /bin/rm $LOCKFILE
     exit
   fi
+
+  # Set a barrier so that all nMax children start at about the
+  # same time - make it easier to read the screen output
+  ln -s "$$" "$LOCKFILE" 2>/dev/null
   prune_n_delete $exposure $dirs &
   ((n=n+1))
   if [ $n -ge $nMax ]; then
+    /bin/rm $LOCKFILE
     wait 
     n=0
   fi
 done
+/bin/rm -f $LOCKFILE
 wait
